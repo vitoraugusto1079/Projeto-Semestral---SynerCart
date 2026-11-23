@@ -13,7 +13,6 @@ class StationRegistrationScreen extends StatefulWidget {
 
 class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _sectorController = TextEditingController();
 
   // Quantidades de Cestos
   final TextEditingController _cestosTotalController = TextEditingController(text: '20');
@@ -45,7 +44,6 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _sectorController.dispose();
     _cestosTotalController.dispose();
     _cestosActiveController.dispose();
     _carrinhosTotalController.dispose();
@@ -116,9 +114,6 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
     final stationName = _nameController.text.trim().isEmpty
         ? 'Estação ${MockDB.stations.length + 1} - Nova Área'
         : _nameController.text.trim();
-    final sectorSubtitle = _sectorController.text.trim().isEmpty
-        ? 'Equipamentos do local'
-        : _sectorController.text.trim();
 
     final occupancyPct = _totalStationCapacity > 0
         ? ((_totalActiveEquipment / _totalStationCapacity) * 100).round().clamp(0, 100)
@@ -126,7 +121,7 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
 
     MockDB.addStation({
       'name': stationName,
-      'sector': sectorSubtitle,
+      'sector': 'Equipamentos do local',
       'status': occupancyPct <= 30 ? 'critical' : (occupancyPct <= 55 ? 'alert' : 'stable'),
       'percentage': occupancyPct,
       'hasCestos': _cestoSelected,
@@ -259,14 +254,6 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
                 controller: _nameController,
                 hint: 'Ex: Estação 5 - Açougue',
                 prefixIcon: Icons.badge_outlined,
-              ),
-              const SizedBox(height: 14),
-
-              _buildLabel('Setor / Subtítulo do Local:'),
-              _buildTextField(
-                controller: _sectorController,
-                hint: 'Ex: Carnes, Frios e Congelados',
-                prefixIcon: Icons.store_mall_directory_outlined,
               ),
               const SizedBox(height: 14),
 

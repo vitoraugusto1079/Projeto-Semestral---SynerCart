@@ -211,11 +211,6 @@ class WokwiMqttService {
         }
         station['status'] = mappedStatus;
 
-        final origemLabel = origem == 'hc_sr04'
-            ? 'Sensor HC-SR04 (${distanciaCm?.toStringAsFixed(0) ?? "--"} cm)'
-            : 'MQTT Simulado';
-        station['sector'] = 'Acesso ao Supermercado • $quantidade/$capacidade carrinhos ($origemLabel)';
-
         // Atualiza a tarefa da Estação 1 - Entrada conforme leitura do sensor
         final taskIdx = MockDB.tasks.indexWhere((t) => t.id == 'task_1');
         if (taskIdx != -1) {

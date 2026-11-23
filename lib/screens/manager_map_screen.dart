@@ -275,40 +275,14 @@ class _ManagerMapScreenState extends State<ManagerMapScreen> {
         automaticallyImplyLeading: false,
         titleSpacing: 20,
         title: const Text(
-          'Mapa de Carrinhos',
+          'Mapa de Equipamentos',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
             color: Colors.white,
           ),
         ),
-        centerTitle: false,
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 20),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.circle, color: Color(0xFFEF4444), size: 6),
-                SizedBox(width: 5),
-                Text(
-                  'AO VIVO',
-                  style: TextStyle(
-                    color: Color(0xFFEF4444),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
