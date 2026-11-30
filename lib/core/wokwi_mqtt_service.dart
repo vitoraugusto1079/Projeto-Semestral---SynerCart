@@ -3,14 +3,18 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'mock_db.dart';
-import 'mqtt_connector_io.dart' if (dart.library.js_interop) 'mqtt_connector_web.dart';
+import 'mqtt_connector_io.dart'
+    if (dart.library.js_interop) 'mqtt_connector_web.dart';
+import 'out_of_bay.dart';
+import 'supabase_service.dart';
 
 class WokwiEquipmentTag {
   final String id;
   final String tipo; // 'CR' ou 'CS'
   final String zona;
   final int rssi;
-  final String status; // 'em_uso', 'observando', 'possivel_abandono', 'sinal_fraco', 'sem_sinal'
+  final String
+      status; // 'em_uso', 'observando', 'possivel_abandono', 'sinal_fraco', 'sem_sinal'
 
   const WokwiEquipmentTag({
     required this.id,
@@ -19,6 +23,12 @@ class WokwiEquipmentTag {
     required this.rssi,
     required this.status,
   });
+
+  /// 'observando' e 'em_uso' ainda não contam como fora da baia.
+  bool get isForaDaBaia =>
+      status == 'possivel_abandono' ||
+      status.startsWith('fora') ||
+      zona.toLowerCase().contains('fora d');
 
   String get formattedStatus {
     switch (status) {
@@ -40,7 +50,8 @@ class WokwiEquipmentTag {
 
 class WokwiMqttService {
   static const String broker = 'broker.hivemq.com';
-  static const String baseTopic = 'synercart/vitor/demo-71507/filial01/gateway01';
+  static const String baseTopic =
+      'synercart/vitor/demo-71507/filial01/gateway01';
   static const String topicoComando = '$baseTopic/comando';
   static const String topicoEstacao = '$baseTopic/estacao';
   static const String topicoEquipamentos = '$baseTopic/equipamentos';
@@ -49,6 +60,10 @@ class WokwiMqttService {
   static SynerMqttTransport? _transport;
   static bool _isConnecting = false;
   static Timer? _reconnectTimer;
+  static DateTime? _lastDbTelemetrySync;
+  static int? _lastSyncedQuantidade;
+  static String? _lastSyncedStatus;
+  static final Map<String, String> _lastTagSignature = {};
 
   // Estado da conexão MQTT
   static bool isConnected = false;
@@ -63,7 +78,8 @@ class WokwiMqttService {
   static double? distanciaCm;
   static bool leituraValida = false;
   static String origem = 'hc_sr04'; // 'hc_sr04' ou 'mqtt_simulado'
-  static String statusRaw = 'normal'; // 'critico', 'atencao', 'normal', 'erro_sensor'
+  static String statusRaw =
+      'normal'; // 'critico', 'atencao', 'normal', 'erro_sensor'
   static int uptimeMs = 0;
   static DateTime? lastTelemetryTime;
 
@@ -79,6 +95,30 @@ class WokwiMqttService {
   static bool get ledAmareloOn =>
       leituraValida && (quantidade ?? 0) > 4 && (quantidade ?? 0) < 10;
   static bool get ledVermelhoOn => leituraValida && (quantidade ?? 0) <= 4;
+
+  static Future<void> loadLatestTelemetryFromSupabase() async {
+    if (hasReceivedStationTelemetry) return;
+    try {
+      final row =
+          await SupabaseService.fetchLatestTelemetry(estacaoId: estacaoId);
+      if (row != null && !hasReceivedStationTelemetry) {
+        estacaoId = row['estacao_id']?.toString() ?? 'EST01';
+        capacidade = (row['capacidade'] as num?)?.toInt() ?? 20;
+        quantidade = (row['quantidade'] as num?)?.toInt();
+        ocupacaoPercentual = (row['ocupacao_percentual'] as num?)?.toInt();
+        distanciaCm = (row['distancia_cm'] as num?)?.toDouble();
+        origem = row['origem']?.toString() ?? 'hc_sr04';
+        statusRaw = row['status']?.toString() ?? 'normal';
+        leituraValida = quantidade != null;
+        hasReceivedStationTelemetry = true;
+        final createdStr = row['created_at']?.toString();
+        if (createdStr != null) {
+          lastTelemetryTime = DateTime.tryParse(createdStr)?.toLocal();
+        }
+        MockDB.stateNotifier.value++;
+      }
+    } catch (_) {}
+  }
 
   static Future<void> ensureConnected() async {
     if (isConnected || _isConnecting) return;
@@ -176,8 +216,9 @@ class WokwiMqttService {
   }
 
   static void _processStationPayload(Map<String, dynamic> data) {
+    final now = DateTime.now();
     hasReceivedStationTelemetry = true;
-    lastTelemetryTime = DateTime.now();
+    lastTelemetryTime = now;
 
     estacaoId = data['estacao_id']?.toString() ?? 'EST01';
     capacidade = (data['capacidade'] as num?)?.toInt() ?? 20;
@@ -195,7 +236,8 @@ class WokwiMqttService {
     final rawDist = data['distancia_cm'];
     distanciaCm = rawDist is num ? rawDist.toDouble() : null;
 
-    // Sincroniza em tempo real com a Estação 1 - Entrada (EST01) no MockDB
+    String? mappedStatusForDb;
+    // Sincroniza em tempo real com a Estação 1 - Entrada (EST01) no MockDB e Supabase
     if (MockDB.stations.isNotEmpty) {
       final station = MockDB.stations[0];
       if (leituraValida && ocupacaoPercentual != null && quantidade != null) {
@@ -210,6 +252,7 @@ class WokwiMqttService {
           mappedStatus = 'alert';
         }
         station['status'] = mappedStatus;
+        mappedStatusForDb = mappedStatus;
 
         // Atualiza a tarefa da Estação 1 - Entrada conforme leitura do sensor
         final taskIdx = MockDB.tasks.indexWhere((t) => t.id == 'task_1');
@@ -232,6 +275,39 @@ class WokwiMqttService {
     }
 
     MockDB.stateNotifier.value++;
+
+    // Persiste telemetria em iot_telemetry_logs e stations quando houver mudança ou a cada 15s
+    final hasChanged =
+        quantidade != _lastSyncedQuantidade || statusRaw != _lastSyncedStatus;
+    final elapsedOk = _lastDbTelemetrySync == null ||
+        now.difference(_lastDbTelemetrySync!).inSeconds >= 15;
+
+    if (leituraValida && (hasChanged || elapsedOk)) {
+      _lastDbTelemetrySync = now;
+      _lastSyncedQuantidade = quantidade;
+      _lastSyncedStatus = statusRaw;
+
+      SupabaseService.insertTelemetryLog(
+        estacaoId: estacaoId,
+        origem: origem,
+        quantidade: quantidade,
+        capacidade: capacidade,
+        ocupacaoPercentual: ocupacaoPercentual,
+        distanciaCm: distanciaCm,
+        status: statusRaw,
+      );
+
+      if (mappedStatusForDb != null &&
+          ocupacaoPercentual != null &&
+          quantidade != null) {
+        SupabaseService.updateStationByCode(estacaoId, {
+          'status': mappedStatusForDb,
+          'occupancy_percentage': ocupacaoPercentual!.clamp(0, 100),
+          'carrinhos_total': capacidade,
+          'carrinhos_active': quantidade!.clamp(0, capacidade),
+        }).catchError((_) {});
+      }
+    }
   }
 
   static void _processEquipmentPayload(Map<String, dynamic> data) {
@@ -240,18 +316,38 @@ class WokwiMqttService {
       final parsed = <WokwiEquipmentTag>[];
       for (final raw in itens) {
         if (raw is Map<String, dynamic>) {
-          parsed.add(
-            WokwiEquipmentTag(
-              id: raw['id']?.toString() ?? '',
-              tipo: raw['tipo']?.toString() ?? 'CR',
-              zona: raw['zona']?.toString() ?? 'Loja',
-              rssi: (raw['rssi'] as num?)?.toInt() ?? -100,
-              status: raw['status']?.toString() ?? 'observando',
-            ),
+          final tag = WokwiEquipmentTag(
+            id: raw['id']?.toString() ?? '',
+            tipo: raw['tipo']?.toString() ?? 'CR',
+            zona: raw['zona']?.toString() ?? 'Loja',
+            rssi: (raw['rssi'] as num?)?.toInt() ?? -100,
+            status: raw['status']?.toString() ?? 'observando',
           );
+          parsed.add(tag);
+
+          if (tag.id.isNotEmpty) {
+            final sig = '${tag.zona}|${tag.status}';
+            if (_lastTagSignature[tag.id] != sig) {
+              _lastTagSignature[tag.id] = sig;
+              final eqType = tag.tipo == 'CS' ? 'Cesto' : 'Carrinho';
+              final existingRec = MockDB.equipmentRecords[tag.id];
+              SupabaseService.upsertEquipment({
+                'equipment_code': tag.id,
+                'station_id': existingRec?['stationId'],
+                'station_name':
+                    existingRec?['station']?.toString() ?? 'Estação 1 - Entrada',
+                'equipment_type': eqType,
+                'status': existingRec?['status']?.toString() ?? 'Ativo',
+                'last_zone': tag.zona,
+                'last_rssi': tag.rssi,
+                'iot_status': tag.status,
+              }).catchError((_) => null);
+            }
+          }
         }
       }
       equipmentTags = parsed;
+      OutOfBay.syncTasks(parsed);
       MockDB.stateNotifier.value++;
     }
   }

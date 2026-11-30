@@ -6,14 +6,34 @@ import 'mock_db.dart';
 import 'pdf_saver_io.dart' if (dart.library.js_interop) 'pdf_saver_web.dart';
 
 class WeeklyReportService {
+  /// Remove/substitui qualquer caractere fora do conjunto Latin-1 (ISO-8859-1)
+  /// que causava quadrados/ícones quebrados na fonte Helvetica padrão do PDF.
+  static String _sanitizePdfText(String text) {
+    return text
+        .replaceAll('\u2022', '-') // bullet •
+        .replaceAll('\u2014', '-') // em-dash —
+        .replaceAll('\u2013', '-') // en-dash –
+        .replaceAll('\u2192', '->') // seta →
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'");
+  }
+
   static Future<String> generateAndDownloadWeeklyReport() async {
+    final managerName = _sanitizePdfText(
+      MockDB.managerProfile['name']?.toString() ?? 'Aline Carvalho',
+    );
+    final managerId = _sanitizePdfText(
+      MockDB.managerProfile['id']?.toString() ?? '8849',
+    );
+
     final doc = pw.Document(
       title: 'Relatorio Operacional Semanal - SynerCart',
-      author: 'Aline Carvalho (Gerente - ID: 8849)',
+      author: '$managerName (Gerente - ID: $managerId)',
       creator: 'SynerCart v2.4.1',
     );
 
-    // Tenta carregar a logo do projeto para embutir no cabeçalho do PDF
     pw.MemoryImage? logoImage;
     try {
       final logoData = await rootBundle.load('lib/assets/icons/logo.png');
@@ -32,14 +52,74 @@ class WeeklyReportService {
     const redError = PdfColor.fromInt(0xFFDC2626);
 
     final weeklyRows = [
-      ['Segunda-feira (18/08)', '168 ciclos', '128 un.', '6 un.', '18h00 (44 un.)', '4m 10s', 'Normal'],
-      ['Terca-feira (19/08)', '176 ciclos', '129 un.', '5 un.', '18h00 (46 un.)', '4m 20s', 'Normal'],
-      ['Quarta-feira (23/08)', '194 ciclos', '126 un.', '7 un.', '18h00 (51 un.)', '4m 30s', 'Atencao'],
-      ['Quinta-feira (24/08)', '205 ciclos', '127 un.', '6 un.', '18h00 (49 un.)', '4m 45s', 'Atencao'],
-      ['Sexta-feira (25/08)', '238 ciclos', '130 un.', '4 un.', '18h00 (54 un.)', '5m 10s', 'Alerta'],
-      ['Sabado (26/08)', '264 ciclos', '131 un.', '4 un.', '14h00 (55 un.)', '5m 35s', 'Critico'],
-      ['Domingo (27/08)', '152 ciclos', '128 un.', '5 un.', '10h00 (46 un.)', '3m 50s', 'Otimo'],
+      [
+        'Segunda-feira (18/08)',
+        '168 ciclos',
+        '128',
+        '6',
+        '18h00 (44)',
+        '4m 10s',
+        'Normal',
+      ],
+      [
+        'Terca-feira (19/08)',
+        '176 ciclos',
+        '129',
+        '5',
+        '18h00 (46)',
+        '4m 20s',
+        'Normal',
+      ],
+      [
+        'Quarta-feira (23/08)',
+        '194 ciclos',
+        '126',
+        '7',
+        '18h00 (51)',
+        '4m 30s',
+        'Atencao',
+      ],
+      [
+        'Quinta-feira (24/08)',
+        '205 ciclos',
+        '127',
+        '6',
+        '18h00 (49)',
+        '4m 45s',
+        'Atencao',
+      ],
+      [
+        'Sexta-feira (25/08)',
+        '238 ciclos',
+        '130',
+        '4',
+        '18h00 (54)',
+        '5m 10s',
+        'Alerta',
+      ],
+      [
+        'Sabado (26/08)',
+        '264 ciclos',
+        '131',
+        '4',
+        '14h00 (55)',
+        '5m 35s',
+        'Critico',
+      ],
+      [
+        'Domingo (27/08)',
+        '152 ciclos',
+        '128',
+        '5',
+        '10h00 (46)',
+        '3m 50s',
+        'Otimo',
+      ],
     ];
+
+    final activeEmployeeCount = MockDB.activeEmployeeUsers.isNotEmpty
+        ? MockDB.activeEmployeeUsers.length
+        : 5;
 
     doc.addPage(
       pw.MultiPage(
@@ -54,13 +134,27 @@ class WeeklyReportService {
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text(
-                'Documento gerado automaticamente pelo sistema SynerCart v2.4.1 • Uso Interno Corporativo',
-                style: const pw.TextStyle(fontSize: 8, color: textMuted),
+              pw.Row(
+                children: [
+                  _buildVectorBadgeIcon(
+                    type: 'check',
+                    color: accentBlue,
+                    size: 10,
+                  ),
+                  pw.SizedBox(width: 5),
+                  pw.Text(
+                    'Documento gerado automaticamente pelo sistema SynerCart v2.4.1 | Uso Interno Corporativo',
+                    style: const pw.TextStyle(fontSize: 8, color: textMuted),
+                  ),
+                ],
               ),
               pw.Text(
                 'Pagina ${context.pageNumber} de ${context.pagesCount}',
-                style: pw.TextStyle(fontSize: 8, color: textMuted, fontWeight: pw.FontWeight.bold),
+                style: pw.TextStyle(
+                  fontSize: 8,
+                  color: textMuted,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -91,7 +185,7 @@ class WeeklyReportService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Text(
-                          'SYNERCART — GESTAO INTELIGENTE DE FROTA',
+                          'SYNERCART - GESTAO INTELIGENTE DE FROTA',
                           style: pw.TextStyle(
                             color: PdfColors.white,
                             fontSize: 13,
@@ -100,7 +194,7 @@ class WeeklyReportService {
                         ),
                         pw.SizedBox(height: 3),
                         pw.Text(
-                          'Relatorio Operacional Semanal • Supermercado Central (Unidade 07)',
+                          'Relatorio Operacional Semanal | Supermercado Central (Unidade 07)',
                           style: const pw.TextStyle(
                             color: PdfColor.fromInt(0xFF94A3B8),
                             fontSize: 9,
@@ -114,7 +208,10 @@ class WeeklyReportService {
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
                     pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const pw.EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: pw.BoxDecoration(
                         color: accentBlue,
                         borderRadius: pw.BorderRadius.circular(4),
@@ -130,12 +227,18 @@ class WeeklyReportService {
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      'Responsavel: Aline Carvalho (ID: 8849)',
-                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 8),
+                      'Gerente: $managerName (ID: $managerId)',
+                      style: const pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 8,
+                      ),
                     ),
                     pw.Text(
                       'Periodo: 18/08/2026 a 27/08/2026',
-                      style: const pw.TextStyle(color: PdfColor.fromInt(0xFF94A3B8), fontSize: 8),
+                      style: const pw.TextStyle(
+                        color: PdfColor.fromInt(0xFF94A3B8),
+                        fontSize: 8,
+                      ),
                     ),
                   ],
                 ),
@@ -144,10 +247,12 @@ class WeeklyReportService {
           ),
           pw.SizedBox(height: 18),
 
-          // 2. Resumo Geral da Frota (Cards de Indicadores)
-          pw.Text(
-            '1. RESUMO EXECUTIVO DA FROTA E OPERACAO',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: textDark),
+          // 2. Resumo Geral da Frota (Cards de Indicadores com ícones vetoriais nativos)
+          _buildSectionHeader(
+            number: '1',
+            title: 'RESUMO EXECUTIVO DA FROTA E OPERACAO',
+            color: primaryBlue,
+            textDark: textDark,
           ),
           pw.SizedBox(height: 8),
           pw.Row(
@@ -155,8 +260,9 @@ class WeeklyReportService {
               pw.Expanded(
                 child: _buildKpiCard(
                   title: 'Total da Frota',
-                  value: '136 un.',
+                  value: '136',
                   subtitle: '56 Carrinhos e 80 Cestos',
+                  iconType: 'grid',
                   accentColor: primaryBlue,
                   bgColor: cardBg,
                   borderColor: borderGrey,
@@ -166,8 +272,9 @@ class WeeklyReportService {
               pw.Expanded(
                 child: _buildKpiCard(
                   title: 'Em Operacao (Ativos)',
-                  value: '126 un.',
+                  value: '126',
                   subtitle: '92.6% da frota disponivel',
+                  iconType: 'check',
                   accentColor: greenSuccess,
                   bgColor: cardBg,
                   borderColor: borderGrey,
@@ -177,8 +284,9 @@ class WeeklyReportService {
               pw.Expanded(
                 child: _buildKpiCard(
                   title: 'Em Manutencao',
-                  value: '6 un.',
+                  value: '6',
                   subtitle: '4.4% em oficina interna',
+                  iconType: 'wrench',
                   accentColor: amberWarning,
                   bgColor: cardBg,
                   borderColor: borderGrey,
@@ -188,8 +296,9 @@ class WeeklyReportService {
               pw.Expanded(
                 child: _buildKpiCard(
                   title: 'Inativos / Reserva',
-                  value: '4 un.',
+                  value: '4',
                   subtitle: '3.0% aguardando triagem',
+                  iconType: 'alert',
                   accentColor: redError,
                   bgColor: cardBg,
                   borderColor: borderGrey,
@@ -199,10 +308,12 @@ class WeeklyReportService {
           ),
           pw.SizedBox(height: 18),
 
-          // 3. Tabela de Desempenho Diário (Segunda a Domingo)
-          pw.Text(
-            '2. DESEMPENHO DIARIO DA SEMANA (SEGUNDA A DOMINGO)',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: textDark),
+          // 3. Tabela de Desempenho Diário
+          _buildSectionHeader(
+            number: '2',
+            title: 'DESEMPENHO DIARIO DA SEMANA (SEGUNDA A DOMINGO)',
+            color: primaryBlue,
+            textDark: textDark,
           ),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
@@ -223,7 +334,8 @@ class WeeklyReportService {
             ),
             headerDecoration: const pw.BoxDecoration(color: primaryBlue),
             cellStyle: const pw.TextStyle(fontSize: 8, color: textDark),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             oddRowDecoration: const pw.BoxDecoration(color: cardBg),
             border: pw.TableBorder.all(color: borderGrey, width: 0.6),
             cellAlignments: {
@@ -238,10 +350,12 @@ class WeeklyReportService {
           ),
           pw.SizedBox(height: 18),
 
-          // 4. Status Atual das Estações (Sincronizado com MockDB)
-          pw.Text(
-            '3. CAPACIDADE E STATUS ATUAL DAS ESTACOES (TEMPO REAL)',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: textDark),
+          // 4. Status Atual das Estações
+          _buildSectionHeader(
+            number: '3',
+            title: 'CAPACIDADE E STATUS ATUAL DAS ESTACOES (TEMPO REAL)',
+            color: primaryBlue,
+            textDark: textDark,
           ),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
@@ -252,7 +366,7 @@ class WeeklyReportService {
               'Equipamentos Alocados',
             ],
             data: MockDB.stations.map((s) {
-              final name = s['name'].toString();
+              final name = _sanitizePdfText(s['name'].toString());
               final pct = s['percentage'] as int;
               final rawStatus = s['status'].toString();
               final statusLabel = rawStatus == 'critical'
@@ -260,9 +374,10 @@ class WeeklyReportService {
                   : rawStatus == 'alert'
                       ? 'ALERTA (Monitorar)'
                       : 'ESTAVEL (Operacao Normal)';
-              final equipType = (name.contains('Hortifruti') || name.contains('Padaria'))
-                  ? 'Cestos de Compras'
-                  : 'Carrinhos e Cestos';
+              final equipType =
+                  (name.contains('Hortifruti') || name.contains('Padaria'))
+                      ? 'Cestos de Compras'
+                      : 'Carrinhos e Cestos';
               return [
                 name,
                 '$pct% da capacidade',
@@ -277,16 +392,20 @@ class WeeklyReportService {
             ),
             headerDecoration: const pw.BoxDecoration(color: darkBg),
             cellStyle: const pw.TextStyle(fontSize: 8, color: textDark),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             oddRowDecoration: const pw.BoxDecoration(color: cardBg),
             border: pw.TableBorder.all(color: borderGrey, width: 0.6),
           ),
           pw.SizedBox(height: 18),
 
           // 5. Tipologia das Avarias e Custo de Manutenção
-          pw.Text(
-            '4. TIPOLOGIA DE AVARIAS E CUSTOS DE MANUTENCAO (${MockDB.formattedTotalMaintenanceCost})',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: textDark),
+          _buildSectionHeader(
+            number: '4',
+            title:
+                'TIPOLOGIA DE AVARIAS E CUSTOS DE MANUTENCAO (${_sanitizePdfText(MockDB.formattedTotalMaintenanceCost)})',
+            color: primaryBlue,
+            textDark: textDark,
           ),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
@@ -299,13 +418,13 @@ class WeeklyReportService {
               'Custo Reparo',
             ],
             data: MockDB.maintenanceLogs.map((log) {
-              final cost = log['cost'] as double;
+              final cost = (log['cost'] as num?)?.toDouble() ?? 0.0;
               return [
-                log['code'].toString(),
-                log['station'].toString(),
-                log['defectName'].toString(),
-                log['category'].toString(),
-                log['status'].toString(),
+                _sanitizePdfText(log['code'].toString()),
+                _sanitizePdfText(log['station'].toString()),
+                _sanitizePdfText(log['defectName'].toString()),
+                _sanitizePdfText(log['category'].toString()),
+                _sanitizePdfText(log['status'].toString()),
                 'R\$ ${cost.toStringAsFixed(2).replaceAll('.', ',')}',
               ];
             }).toList(),
@@ -316,7 +435,8 @@ class WeeklyReportService {
             ),
             headerDecoration: const pw.BoxDecoration(color: primaryBlue),
             cellStyle: const pw.TextStyle(fontSize: 7.5, color: textDark),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
             oddRowDecoration: const pw.BoxDecoration(color: cardBg),
             border: pw.TableBorder.all(color: borderGrey, width: 0.6),
             cellAlignments: {
@@ -330,7 +450,7 @@ class WeeklyReportService {
           ),
           pw.SizedBox(height: 16),
 
-          // 6. Resumo da Equipe e Chamados
+          // 6. Resumo da Equipe e Chamados (com marcadores vetoriais nativos em vez de •)
           pw.Container(
             padding: const pw.EdgeInsets.all(12),
             decoration: pw.BoxDecoration(
@@ -344,38 +464,75 @@ class WeeklyReportService {
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text(
-                      'INDICADORES DE EQUIPE NO TURNO ATUAL',
-                      style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: primaryBlue),
+                    pw.Row(
+                      children: [
+                        _buildVectorBadgeIcon(
+                          type: 'user',
+                          color: primaryBlue,
+                          size: 13,
+                        ),
+                        pw.SizedBox(width: 6),
+                        pw.Text(
+                          'INDICADORES DE FUNCIONARIOS NO TURNO ATUAL',
+                          style: pw.TextStyle(
+                            fontSize: 9,
+                            fontWeight: pw.FontWeight.bold,
+                            color: primaryBlue,
+                          ),
+                        ),
+                      ],
                     ),
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      '• Equipe ativa no turno: 5 repositores/recolhedores de carrinhos e cestos via SynerCart',
-                      style: const pw.TextStyle(fontSize: 8, color: textDark),
+                    pw.SizedBox(height: 6),
+                    _buildVectorBulletLine(
+                      text:
+                          'Funcionarios ativos no turno: $activeEmployeeCount funcionarios via SynerCart',
+                      dotColor: primaryBlue,
+                      textColor: textDark,
                     ),
-                    pw.Text(
-                      '• Tarefas de reposicao concluidas pelo operador atual (${MockDB.currentUser['name']}): ${MockDB.completedTasksCount} tarefas',
-                      style: const pw.TextStyle(fontSize: 8, color: textDark),
+                    pw.SizedBox(height: 3),
+                    _buildVectorBulletLine(
+                      text:
+                          'Tarefas de reposicao concluidas pelo funcionario atual (${_sanitizePdfText(MockDB.currentUser['name']?.toString() ?? 'Joao Silva')}): ${MockDB.completedTasksCount} tarefas',
+                      dotColor: greenSuccess,
+                      textColor: textDark,
                     ),
-                    pw.Text(
-                      '• Volume total acumulado na semana: 1.397 ciclos completos de carrinhos e cestos',
-                      style: const pw.TextStyle(fontSize: 8, color: textDark),
+                    pw.SizedBox(height: 3),
+                    _buildVectorBulletLine(
+                      text:
+                          'Volume total acumulado na semana: 1.397 ciclos completos de carrinhos e cestos',
+                      dotColor: accentBlue,
+                      textColor: textDark,
                     ),
                   ],
                 ),
                 pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: pw.BoxDecoration(
                     color: greenSuccess,
                     borderRadius: pw.BorderRadius.circular(6),
                   ),
-                  child: pw.Text(
-                    'EFICIENCIA: 94.2%',
-                    style: pw.TextStyle(
-                      color: PdfColors.white,
-                      fontSize: 8.5,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                  child: pw.Row(
+                    mainAxisSize: pw.MainAxisSize.min,
+                    children: [
+                      _buildVectorBadgeIcon(
+                        type: 'check',
+                        color: PdfColors.white,
+                        bgColor: const PdfColor.fromInt(0xFF15803D),
+                        size: 12,
+                      ),
+                      pw.SizedBox(width: 5),
+                      pw.Text(
+                        'EFICIENCIA: 94.2%',
+                        style: pw.TextStyle(
+                          color: PdfColors.white,
+                          fontSize: 8.5,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -389,10 +546,138 @@ class WeeklyReportService {
     return await savePdfBytes(pdfBytes, 'relatorio_semanal_synercart.pdf');
   }
 
+  static pw.Widget _buildSectionHeader({
+    required String number,
+    required String title,
+    required PdfColor color,
+    required PdfColor textDark,
+  }) {
+    return pw.Row(
+      children: [
+        pw.Container(
+          width: 16,
+          height: 16,
+          alignment: pw.Alignment.center,
+          decoration: pw.BoxDecoration(
+            color: color,
+            borderRadius: pw.BorderRadius.circular(4),
+          ),
+          child: pw.Text(
+            number,
+            style: pw.TextStyle(
+              color: PdfColors.white,
+              fontSize: 8.5,
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ),
+        pw.SizedBox(width: 7),
+        pw.Text(
+          title,
+          style: pw.TextStyle(
+            fontSize: 10.5,
+            fontWeight: pw.FontWeight.bold,
+            color: textDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _buildVectorBulletLine({
+    required String text,
+    required PdfColor dotColor,
+    required PdfColor textColor,
+  }) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      children: [
+        pw.Container(
+          width: 5,
+          height: 5,
+          decoration: pw.BoxDecoration(
+            color: dotColor,
+            shape: pw.BoxShape.circle,
+          ),
+        ),
+        pw.SizedBox(width: 6),
+        pw.Text(
+          text,
+          style: pw.TextStyle(fontSize: 8, color: textColor),
+        ),
+      ],
+    );
+  }
+
+  /// Desenha ícones vetoriais puros usando primitivas geométricas do PDF (sem depender de fonte de ícones).
+  static pw.Widget _buildVectorBadgeIcon({
+    required String type,
+    required PdfColor color,
+    PdfColor? bgColor,
+    double size = 16,
+  }) {
+    final resolvedBg = bgColor ??
+        PdfColor(color.red, color.green, color.blue, 0.14);
+
+    return pw.Container(
+      width: size,
+      height: size,
+      alignment: pw.Alignment.center,
+      decoration: pw.BoxDecoration(
+        color: resolvedBg,
+        shape: pw.BoxShape.circle,
+      ),
+      child: pw.CustomPaint(
+        size: PdfPoint(size * 0.56, size * 0.56),
+        painter: (PdfGraphics canvas, PdfPoint s) {
+          canvas
+            ..setStrokeColor(color)
+            ..setFillColor(color)
+            ..setLineWidth(1.2);
+
+          if (type == 'check') {
+            canvas
+              ..moveTo(s.x * 0.15, s.y * 0.45)
+              ..lineTo(s.x * 0.42, s.y * 0.18)
+              ..lineTo(s.x * 0.88, s.y * 0.78)
+              ..strokePath();
+          } else if (type == 'alert') {
+            canvas
+              ..moveTo(s.x * 0.5, s.y * 0.82)
+              ..lineTo(s.x * 0.5, s.y * 0.38)
+              ..strokePath()
+              ..drawEllipse(s.x * 0.5, s.y * 0.18, 0.8, 0.8)
+              ..fillPath();
+          } else if (type == 'wrench') {
+            canvas
+              ..moveTo(s.x * 0.2, s.y * 0.2)
+              ..lineTo(s.x * 0.8, s.y * 0.8)
+              ..moveTo(s.x * 0.2, s.y * 0.8)
+              ..lineTo(s.x * 0.8, s.y * 0.2)
+              ..strokePath();
+          } else if (type == 'user') {
+            canvas
+              ..drawEllipse(s.x * 0.5, s.y * 0.68, s.x * 0.22, s.y * 0.22)
+              ..strokePath()
+              ..moveTo(s.x * 0.18, s.y * 0.15)
+              ..lineTo(s.x * 0.82, s.y * 0.15)
+              ..strokePath();
+          } else {
+            // 'grid'
+            canvas
+              ..drawRect(s.x * 0.15, s.y * 0.15, s.x * 0.7, s.y * 0.7)
+              ..strokePath();
+          }
+        },
+      ),
+    );
+  }
+
   static pw.Widget _buildKpiCard({
     required String title,
     required String value,
     required String subtitle,
+    required String iconType,
     required PdfColor accentColor,
     required PdfColor bgColor,
     required PdfColor borderColor,
@@ -407,19 +692,39 @@ class WeeklyReportService {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text(
-            title,
-            style: const pw.TextStyle(fontSize: 8, color: PdfColor.fromInt(0xFF64748B)),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                title,
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColor.fromInt(0xFF64748B),
+                ),
+              ),
+              _buildVectorBadgeIcon(
+                type: iconType,
+                color: accentColor,
+                size: 14,
+              ),
+            ],
           ),
           pw.SizedBox(height: 4),
           pw.Text(
             value,
-            style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: accentColor),
+            style: pw.TextStyle(
+              fontSize: 15,
+              fontWeight: pw.FontWeight.bold,
+              color: accentColor,
+            ),
           ),
           pw.SizedBox(height: 2),
           pw.Text(
             subtitle,
-            style: const pw.TextStyle(fontSize: 7.5, color: PdfColor.fromInt(0xFF475569)),
+            style: const pw.TextStyle(
+              fontSize: 7.5,
+              color: PdfColor.fromInt(0xFF475569),
+            ),
           ),
         ],
       ),

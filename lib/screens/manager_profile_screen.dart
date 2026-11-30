@@ -4,8 +4,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../core/theme.dart';
 import '../core/mock_db.dart';
 import '../core/weekly_report_service.dart';
-import 'role_selection_screen.dart';
+import 'login_screen.dart';
 import 'edit_profile_screen.dart';
+import 'employee_registration_screen.dart';
 
 class ManagerProfileScreen extends StatefulWidget {
   const ManagerProfileScreen({super.key});
@@ -85,7 +86,7 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Gerente - ID: ${profile['id'] ?? '8849'}',
+                                'Gerente • ID: ${profile['id'] ?? '8849'}',
                                 style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                               ),
                             ],
@@ -182,12 +183,12 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Repositores e recolhedores no turno',
+                            'Funcionários ativos no turno',
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Toque para ver a equipe de recolha e reposição',
+                            'Toque para ver a equipe de funcionários',
                             style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
                           ),
                         ],
@@ -199,21 +200,89 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                         color: const Color(0xFF172554),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            '5 Ativos',
-                            style: TextStyle(
+                            '${MockDB.activeEmployeeUsers.isNotEmpty ? MockDB.activeEmployeeUsers.length : 5} Ativos',
+                            style: const TextStyle(
                               color: Color(0xFF3B82F6),
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded, color: Color(0xFF3B82F6), size: 16),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right_rounded, color: Color(0xFF3B82F6), size: 16),
                         ],
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Cadastrar Funcionário (Exclusivo do Gerente)
+            GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const EmployeeRegistrationScreen(),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.person_add_alt_1_outlined,
+                          color: AppTheme.primary,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Cadastrar Funcionário',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Registrar novo funcionário autorizado no sistema',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppTheme.textSecondary,
+                      size: 20,
                     ),
                   ],
                 ),
@@ -324,7 +393,7 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.success),
                             onPressed: () {
                               Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (context) => const RoleSelectionScreen()),
+                                MaterialPageRoute(builder: (context) => const LoginScreen()),
                                 (Route<dynamic> route) => false,
                               );
                             },
@@ -385,58 +454,82 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
   }
 
   void _showActiveTeamModal() {
-    final teamMembers = [
-      {
-        'name': 'João Silva',
-        'id': 'ID: 8849',
-        'role': 'Repositor / Recolhedor de Carrinhos',
-        'station': 'Estação 1 - Entrada',
-        'completed': MockDB.completedTasksCount,
-        'activeTime': '4h 30m',
-        'status': 'Em Rota',
-        'statusColor': AppTheme.primary,
-      },
-      {
-        'name': 'Marcos Silva',
-        'id': 'ID: 7412',
-        'role': 'Recolhedor de Carrinhos (Frente de Caixa)',
-        'station': 'Estação 2 - Saída',
-        'completed': 5,
-        'activeTime': '4h 15m',
-        'status': 'Ativo',
-        'statusColor': AppTheme.success,
-      },
-      {
-        'name': 'Róger Mendes Azevedo',
-        'id': 'ID: 9104',
-        'role': 'Repositor de Cestos e Carrinhos',
-        'station': 'Estação 3 - Hortifruti',
-        'completed': 4,
-        'activeTime': '3h 50m',
-        'status': 'Ativo',
-        'statusColor': AppTheme.success,
-      },
-      {
-        'name': 'Camila Rocha',
-        'id': 'ID: 6320',
-        'role': 'Repositora de Cestos',
-        'station': 'Estação 4 - Padaria',
-        'completed': 6,
-        'activeTime': '4h 25m',
-        'status': 'Ativo',
-        'statusColor': AppTheme.success,
-      },
-      {
-        'name': 'Lucas Oliveira',
-        'id': 'ID: 5518',
-        'role': 'Recolhedor / Manutenção de Frota',
-        'station': 'Estação 2 - Saída / Oficina',
-        'completed': 3,
-        'activeTime': '4h 00m',
-        'status': 'Em Reparo',
-        'statusColor': AppTheme.warning,
-      },
-    ];
+    final dbEmployees = MockDB.activeEmployeeUsers;
+    final List<Map<String, dynamic>> teamMembers = dbEmployees.isNotEmpty
+        ? dbEmployees.map((u) {
+            final name = u['name']?.toString() ?? 'Funcionário';
+            final empCode = u['employee_code']?.toString() ?? '';
+            String assignedStation = u['shift']?.toString() ?? 'Loja';
+            for (final st in MockDB.stations) {
+              if ((st['assignedEmployee']?.toString() ?? '').toLowerCase() ==
+                  name.toLowerCase()) {
+                assignedStation = st['name']?.toString() ?? assignedStation;
+                break;
+              }
+            }
+            return <String, dynamic>{
+              'name': name,
+              'id': 'ID: $empCode',
+              'role': 'Funcionário',
+              'station': assignedStation,
+              'completed': (u['completed_tasks'] as num?)?.toInt() ?? 0,
+              'activeTime': u['active_time']?.toString() ?? '0h 00m',
+              'status': 'Ativo',
+              'statusColor': AppTheme.success,
+            };
+          }).toList()
+        : [
+            {
+              'name': 'João Silva',
+              'id': 'ID: 8850',
+              'role': 'Funcionário',
+              'station': 'Estação 1 - Entrada',
+              'completed': MockDB.completedTasksCount,
+              'activeTime': '4h 30m',
+              'status': 'Em Rota',
+              'statusColor': AppTheme.primary,
+            },
+            {
+              'name': 'Marcos Silva',
+              'id': 'ID: 7412',
+              'role': 'Funcionário',
+              'station': 'Estação 2 - Saída',
+              'completed': 5,
+              'activeTime': '4h 15m',
+              'status': 'Ativo',
+              'statusColor': AppTheme.success,
+            },
+            {
+              'name': 'Róger Mendes Azevedo',
+              'id': 'ID: 9104',
+              'role': 'Funcionário',
+              'station': 'Estação 3 - Hortifruti',
+              'completed': 4,
+              'activeTime': '3h 50m',
+              'status': 'Ativo',
+              'statusColor': AppTheme.success,
+            },
+            {
+              'name': 'Camila Rocha',
+              'id': 'ID: 6320',
+              'role': 'Funcionário',
+              'station': 'Estação 4 - Padaria',
+              'completed': 6,
+              'activeTime': '4h 25m',
+              'status': 'Ativo',
+              'statusColor': AppTheme.success,
+            },
+            {
+              'name': 'Lucas Oliveira',
+              'id': 'ID: 5518',
+              'role': 'Funcionário',
+              'station': 'Estação 2 - Saída',
+              'completed': 3,
+              'activeTime': '4h 00m',
+              'status': 'Em Reparo',
+              'statusColor': AppTheme.warning,
+            },
+          ];
 
     showModalBottomSheet(
       context: context,
@@ -471,17 +564,17 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
+                      Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Equipe de Recolha e Reposição',
+                          const Text(
+                            'Equipe de Funcionários',
                             style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            '5 repositores/recolhedores ativos no turno da manhã',
-                            style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                            '${teamMembers.length} funcionários ativos no turno',
+                            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                           ),
                         ],
                       ),
@@ -505,10 +598,10 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _StationAllocationSummary(label: 'Estação 1', count: '1 op.'),
-                        _StationAllocationSummary(label: 'Estação 2', count: '2 op.'),
-                        _StationAllocationSummary(label: 'Estação 3', count: '1 op.'),
-                        _StationAllocationSummary(label: 'Estação 4', count: '1 op.'),
+                        _StationAllocationSummary(label: 'Estação 1', count: '1 func.'),
+                        _StationAllocationSummary(label: 'Estação 2', count: '2 func.'),
+                        _StationAllocationSummary(label: 'Estação 3', count: '1 func.'),
+                        _StationAllocationSummary(label: 'Estação 4', count: '1 func.'),
                       ],
                     ),
                   ),

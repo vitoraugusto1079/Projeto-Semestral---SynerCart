@@ -26,7 +26,7 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
   final TextEditingController _minAlertController = TextEditingController(text: '25');
   final TextEditingController _toleranceController = TextEditingController(text: '15');
 
-  String _selectedUnit = 'Unidade 7 - Supermercado Central';
+  late String _selectedUnit;
 
   bool _cestoSelected = true;
   bool _carrinhoSelected = true;
@@ -35,11 +35,24 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
   String? _floorPlanFileName;
   Uint8List? _floorPlanBytes;
 
-  static const List<String> _units = [
-    'Unidade 7 - Supermercado Central',
-    'Unidade 3 - Filial Zona Sul',
-    'Unidade 12 - Filial Norte',
-  ];
+  List<String> get _unitNames {
+    final fromDb = MockDB.units
+        .map((u) => u['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (fromDb.isNotEmpty) return fromDb;
+    return const [
+      'Unidade 07 - Supermercado Central',
+      'Unidade 03 - Filial Zona Sul',
+      'Unidade 12 - Filial Norte',
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedUnit = _unitNames.first;
+  }
 
   @override
   void dispose() {
@@ -72,7 +85,7 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
     }
   }
 
-  void _saveStation() {
+  Future<void> _saveStation() async {
     if (!_cestoSelected && !_carrinhoSelected) {
       showDialog(
         context: context,
@@ -119,23 +132,28 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
         ? ((_totalActiveEquipment / _totalStationCapacity) * 100).round().clamp(0, 100)
         : 85;
 
-    MockDB.addStation({
-      'name': stationName,
-      'sector': 'Equipamentos do local',
-      'status': occupancyPct <= 30 ? 'critical' : (occupancyPct <= 55 ? 'alert' : 'stable'),
-      'percentage': occupancyPct,
-      'hasCestos': _cestoSelected,
-      'hasCarrinhos': _carrinhoSelected,
-      'cestosTotal': _cestosTotal,
-      'cestosActive': _cestosActive,
-      'cestosMaintenance': 0,
-      'carrinhosTotal': _carrinhosTotal,
-      'carrinhosActive': _carrinhosActive,
-      'carrinhosMaintenance': 0,
-      'minAlertPercentage': int.tryParse(_minAlertController.text) ?? 25,
-      'toleranceMinutes': int.tryParse(_toleranceController.text) ?? 15,
-      'floorPlanFileName': _floorPlanFileName,
-    });
+    await MockDB.addStation(
+      {
+        'name': stationName,
+        'sector': 'Equipamentos do local',
+        'status': occupancyPct <= 30 ? 'critical' : (occupancyPct <= 55 ? 'alert' : 'stable'),
+        'percentage': occupancyPct,
+        'hasCestos': _cestoSelected,
+        'hasCarrinhos': _carrinhoSelected,
+        'cestosTotal': _cestosTotal,
+        'cestosActive': _cestosActive,
+        'cestosMaintenance': (_cestosTotal - _cestosActive).clamp(0, _cestosTotal),
+        'carrinhosTotal': _carrinhosTotal,
+        'carrinhosActive': _carrinhosActive,
+        'carrinhosMaintenance': (_carrinhosTotal - _carrinhosActive).clamp(0, _carrinhosTotal),
+        'minAlertPercentage': int.tryParse(_minAlertController.text) ?? 25,
+        'toleranceMinutes': int.tryParse(_toleranceController.text) ?? 15,
+        'floorPlanFileName': _floorPlanFileName,
+      },
+      unitName: _selectedUnit,
+    );
+
+    if (!mounted) return;
 
     showDialog(
       context: context,
@@ -242,8 +260,8 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
 
               _buildLabel('Unidade Vinculada:'),
               _buildDropdown(
-                value: _selectedUnit,
-                items: _units,
+                value: _unitNames.contains(_selectedUnit) ? _selectedUnit : _unitNames.first,
+                items: _unitNames,
                 icon: Icons.business_outlined,
                 onChanged: (val) => setState(() => _selectedUnit = val!),
               ),
@@ -349,7 +367,7 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '$_totalStationCapacity un.',
+                          '$_totalStationCapacity',
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.primary),
                         ),
                         Text(
@@ -595,16 +613,20 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
       style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: AppTheme.textSecondary.withValues(alpha: 0.45), fontSize: 13),
-        prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 18, color: AppTheme.textSecondary) : null,
+        hintStyle: TextStyle(color: AppTheme.textSecondary.withValues(alpha: 0.55), fontSize: 13),
+        prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 18, color: AppTheme.primary) : null,
         suffixText: suffixText,
         suffixStyle: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
         filled: true,
         fillColor: AppTheme.background,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
         ),
       ),
     );
@@ -617,10 +639,11 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
     required ValueChanged<String?> onChanged,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
         color: AppTheme.background,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
@@ -856,23 +879,6 @@ class _StationRegistrationScreenState extends State<StationRegistrationScreen> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: AppTheme.textSecondary.withValues(alpha: 0.45), fontSize: 14),
-        suffixIcon: Container(
-          margin: const EdgeInsets.all(6),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            'un.',
-            style: TextStyle(
-              color: accentColor,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         filled: true,
         fillColor: AppTheme.background,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

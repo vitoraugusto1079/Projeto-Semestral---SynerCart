@@ -34,12 +34,16 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
   @override
   void initState() {
     super.initState();
-    final codePrefix = widget.equipmentType == 'Cesto' ? 'CS' : 'CR';
-    _formattedId = '$codePrefix${widget.cartNumber.toString().padLeft(3, '0')}';
+    _formattedId = MockDB.resolveEquipmentCodeForStation(
+      stationName: widget.stationName,
+      equipmentType: widget.equipmentType,
+      cartNumber: widget.cartNumber,
+    );
     _availableDefects = MockDB.getDefectsForType(widget.equipmentType);
 
     final record = MockDB.getEquipmentRecord(_formattedId, widget.equipmentType, widget.stationName);
-    _status = record['status'] as String;
+    final rawStatus = record['status']?.toString() ?? 'Ativo';
+    _status = _statusOptions.contains(rawStatus) ? rawStatus : 'Em conserto';
     final savedDefectId = record['defectId'] as String?;
     _selectedDefect = _availableDefects.firstWhere(
       (d) => d.id == savedDefectId,
@@ -76,8 +80,8 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
     }
   }
 
-  void _submitEmployeeReport() {
-    MockDB.reportEquipmentDefect(
+  Future<void> _submitEmployeeReport() async {
+    await MockDB.reportEquipmentDefect(
       code: _formattedId,
       equipmentType: widget.equipmentType,
       stationName: widget.stationName,
@@ -85,6 +89,8 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
       notes: _problemController.text,
       hasPhoto: _hasPhotoAttached,
     );
+
+    if (!mounted) return;
 
     showDialog(
       context: context,
@@ -125,14 +131,16 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
     );
   }
 
-  void _saveManagerChanges() {
-    MockDB.updateEquipmentStatus(
+  Future<void> _saveManagerChanges() async {
+    await MockDB.updateEquipmentStatus(
       code: _formattedId,
       equipmentType: widget.equipmentType,
       stationName: widget.stationName,
       newStatus: _status,
       defect: _selectedDefect,
     );
+
+    if (!mounted) return;
 
     showDialog(
       context: context,
@@ -176,8 +184,17 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final isEmployee = widget.role == 'employee';
-    final codePrefix = widget.equipmentType == 'Cesto' ? 'CS' : 'CR';
-    final formattedId = '$codePrefix${widget.cartNumber.toString().padLeft(3, '0')}';
+    final formattedId = _formattedId;
+    final currentRecord = MockDB.getEquipmentRecord(
+      formattedId,
+      widget.equipmentType,
+      widget.stationName,
+    );
+    final lastZone = currentRecord['lastZone']?.toString();
+    final lastRssi = currentRecord['lastRssi'];
+    final locationDisplay = (lastZone != null && lastZone.isNotEmpty)
+        ? '$lastZone${lastRssi != null ? " (Sinal BLE: $lastRssi dBm)" : ""}'
+        : 'Registrado na baia de ${widget.stationName}';
 
     return Scaffold(
       appBar: AppBar(
@@ -223,11 +240,14 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                 children: [
                   _buildReadOnlyField('ID do Equipamento:', formattedId),
                   const SizedBox(height: 16),
-                  _buildReadOnlyField('Data de Cadastro:', '24/02/2026'),
+                  _buildReadOnlyField(
+                    'Data de Cadastro:',
+                    MockDB.getEquipmentRecord(formattedId, widget.equipmentType, widget.stationName)['createdAt']?.toString() ?? '24/02/2026',
+                  ),
                   const SizedBox(height: 16),
                   _buildReadOnlyField('Estação pertencente:', widget.stationName),
                   const SizedBox(height: 16),
-                  _buildReadOnlyField('Localização:', 'Registrado na baia de ${widget.stationName}, há 12 minutos'),
+                  _buildReadOnlyField('Localização:', locationDisplay),
                   const SizedBox(height: 16),
 
                   // Status do Equipamento
@@ -587,7 +607,7 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                                         ),
                                         const SizedBox(height: 4),
                                         const Text(
-                                          'Foto enviada pelo repositor • Há 15 minutos',
+                                          'Foto enviada pelo funcionário • Há 15 minutos',
                                           style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
                                         ),
                                       ],
@@ -773,68 +793,11 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                                 padding: const EdgeInsets.all(20),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _buildTimelineItem(
-                                      title: 'Previsão de Retorno Operacional',
-                                      badge: 'Em Manutenção',
-                                      badgeColor: AppTheme.warning,
-                                      timestamp: 'Previsto para Hoje às 16:30',
-                                      description: 'Aguardando substituição do conjunto de rodízios na oficina interna de reparos.',
-                                      icon: Icons.schedule_rounded,
-                                      iconColor: AppTheme.warning,
-                                      isFirst: true,
-                                      isLast: false,
-                                      isPending: true,
-                                    ),
-                                    _buildTimelineItem(
-                                      title: 'Encaminhado para Conserto',
-                                      badge: 'OS #048',
-                                      badgeColor: AppTheme.primary,
-                                      timestamp: 'Hoje às 14:35 • Aline Carvalho (Gerente)',
-                                      description: 'Ordem de serviço aberta. Status alterado no sistema para "Em conserto" e carrinho retirado de circulação.',
-                                      icon: Icons.build_circle_outlined,
-                                      iconColor: AppTheme.primary,
-                                      isFirst: false,
-                                      isLast: false,
-                                      isPending: false,
-                                    ),
-                                    _buildTimelineItem(
-                                      title: 'Avaria Reportada em Campo',
-                                      badge: 'Crítico',
-                                      badgeColor: AppTheme.error,
-                                      timestamp: 'Hoje às 14:10 • João Silva (Repositor)',
-                                      description: 'Roda dianteira travada e com trinca detectada durante coleta na Estação 4. Foto anexada ao sistema.',
-                                      icon: Icons.report_problem_outlined,
-                                      iconColor: AppTheme.error,
-                                      isFirst: false,
-                                      isLast: false,
-                                      isPending: false,
-                                    ),
-                                    _buildTimelineItem(
-                                      title: 'Última Coleta e Reposição',
-                                      badge: 'Concluído',
-                                      badgeColor: AppTheme.success,
-                                      timestamp: 'Hoje às 11:15 • Marcos Silva (Repositor)',
-                                      description: 'Carrinho recolhido no estacionamento externo e retornado com sucesso à baia da Estação 1.',
-                                      icon: Icons.replay_rounded,
-                                      iconColor: AppTheme.success,
-                                      isFirst: false,
-                                      isLast: false,
-                                      isPending: false,
-                                    ),
-                                    _buildTimelineItem(
-                                      title: 'Cadastro e Entrada em Operação',
-                                      badge: 'Origem',
-                                      badgeColor: AppTheme.textSecondary,
-                                      timestamp: '24/02/2026 às 08:30 • Sistema Synercart',
-                                      description: 'Identificador RFID tag #CR00${widget.cartNumber} pareado e alocado inicialmente na Estação 1 - Entrada.',
-                                      icon: Icons.inventory_2_outlined,
-                                      iconColor: AppTheme.primary,
-                                      isFirst: false,
-                                      isLast: true,
-                                      isPending: false,
-                                    ),
-                                  ],
+                                  children: _buildLifecycleTimelineItems(
+                                    record: currentRecord,
+                                    formattedId: formattedId,
+                                    locationDisplay: locationDisplay,
+                                  ),
                                 ),
                               ),
                             ],
@@ -849,6 +812,135 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildLifecycleTimelineItems({
+    required Map<String, dynamic> record,
+    required String formattedId,
+    required String locationDisplay,
+  }) {
+    final notes = (record['notes']?.toString() ?? '').trim();
+    final createdAt = record['createdAt']?.toString() ?? '29/11/2026';
+    final isMaintenance = _status == 'Em conserto' || _status == 'Inativo';
+
+    if (isMaintenance) {
+      return [
+        _buildTimelineItem(
+          title: 'Previsão de Retorno Operacional',
+          badge: _status,
+          badgeColor: AppTheme.warning,
+          timestamp: 'SLA: ${_selectedDefect.slaTime}',
+          description:
+              'Equipamento em manutenção na categoria "${_selectedDefect.category}" (Orçamento estimado: ${_selectedDefect.formattedCost}).',
+          icon: Icons.schedule_rounded,
+          iconColor: AppTheme.warning,
+          isFirst: true,
+          isLast: false,
+          isPending: true,
+        ),
+        _buildTimelineItem(
+          title: 'Avaria Registrada no Sistema',
+          badge: 'Manutenção',
+          badgeColor: AppTheme.error,
+          timestamp: '${widget.stationName} • Registro do Banco',
+          description: notes.isNotEmpty
+              ? notes
+              : 'Avaria "${_selectedDefect.name}" registrada na estação ${widget.stationName}.',
+          icon: Icons.report_problem_outlined,
+          iconColor: AppTheme.error,
+          isFirst: false,
+          isLast: false,
+          isPending: false,
+        ),
+        _buildTimelineItem(
+          title: 'Última Localização Monitorada',
+          badge: 'Rastreio BLE',
+          badgeColor: AppTheme.primary,
+          timestamp: locationDisplay,
+          description:
+              'Posição registrada pela telemetria da estação ${widget.stationName}.',
+          icon: Icons.sensors_rounded,
+          iconColor: AppTheme.primary,
+          isFirst: false,
+          isLast: false,
+          isPending: false,
+        ),
+        _buildTimelineItem(
+          title: 'Cadastro e Entrada em Operação',
+          badge: 'Origem',
+          badgeColor: AppTheme.textSecondary,
+          timestamp: '$createdAt • Sistema SynerCart',
+          description:
+              'Tag #$formattedId pareada e alocada na ${widget.stationName}.',
+          icon: Icons.inventory_2_outlined,
+          iconColor: AppTheme.primary,
+          isFirst: false,
+          isLast: true,
+          isPending: false,
+        ),
+      ];
+    }
+
+    // Equipamentos Ativos que possuem histórico de ciclo de vida registrado no banco (maioria da frota)
+    if (notes.isNotEmpty) {
+      return [
+        _buildTimelineItem(
+          title: 'Operação Normal na Frota',
+          badge: 'Ativo',
+          badgeColor: AppTheme.success,
+          timestamp: locationDisplay,
+          description:
+              'Equipamento ativo e disponível para uso na ${widget.stationName}.',
+          icon: Icons.check_circle_outline,
+          iconColor: AppTheme.success,
+          isFirst: true,
+          isLast: false,
+          isPending: false,
+        ),
+        _buildTimelineItem(
+          title: 'Histórico de Ciclo de Vida & Revisão Preventiva',
+          badge: 'Preventiva OK',
+          badgeColor: AppTheme.primary,
+          timestamp: 'Registrado no Banco Supabase • ${widget.stationName}',
+          description: notes,
+          icon: Icons.verified_outlined,
+          iconColor: AppTheme.primary,
+          isFirst: false,
+          isLast: false,
+          isPending: false,
+        ),
+        _buildTimelineItem(
+          title: 'Cadastro e Entrada em Operação',
+          badge: 'Origem',
+          badgeColor: AppTheme.textSecondary,
+          timestamp: '$createdAt • Sistema SynerCart',
+          description:
+              'Tag #$formattedId pareada e alocada inicialmente na ${widget.stationName}.',
+          icon: Icons.inventory_2_outlined,
+          iconColor: AppTheme.primary,
+          isFirst: false,
+          isLast: true,
+          isPending: false,
+        ),
+      ];
+    }
+
+    // Minoria recém-integrada sem histórico de revisões anteriores
+    return [
+      _buildTimelineItem(
+        title: 'Cadastro e Entrada Recente em Operação',
+        badge: 'Lote Novo',
+        badgeColor: AppTheme.success,
+        timestamp: '$createdAt • Sistema SynerCart',
+        description:
+            'Tag #$formattedId recém-integrada na ${widget.stationName} ($locationDisplay), sem revisões ou avarias anteriores.',
+        icon: Icons.inventory_2_outlined,
+        iconColor: AppTheme.success,
+        isFirst: true,
+        isLast: true,
+        isPending: false,
+      ),
+    ];
   }
 
   Widget _buildTimelineItem({
