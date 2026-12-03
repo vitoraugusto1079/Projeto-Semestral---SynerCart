@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../core/theme.dart';
 import '../core/mock_db.dart';
-import 'role_selection_screen.dart';
+import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 
 class EmployeeProfileScreen extends StatelessWidget {
@@ -79,7 +79,7 @@ class EmployeeProfileScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${profile['position'] ?? 'Repositor / Recolhedor'} - ID: ${profile['id'] ?? '8849'}',
+                                'Funcionário • ID: ${profile['id'] ?? '8850'}',
                                 style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                               ),
                             ],
@@ -195,18 +195,21 @@ class EmployeeProfileScreen extends StatelessWidget {
                           color: AppTheme.surface,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Column(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            const Row(
                               children: [
                                 Icon(Icons.access_time, color: AppTheme.textSecondary, size: 16),
                                 SizedBox(width: 6),
                                 Text('Tempo Ativo', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                               ],
                             ),
-                            SizedBox(height: 8),
-                            Text('4h 30m', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 8),
+                            Text(
+                              profile['active_time'] as String? ?? '4h 30m',
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                            ),
                           ],
                         ),
                       ),
@@ -355,7 +358,7 @@ class EmployeeProfileScreen extends StatelessWidget {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Vá até a aba Tarefas e clique em "Saiba mais" para aceitar uma tarefa e concluí-la por aqui.',
+                                'Vá até a aba Tarefas e clique em "Aceitar Tarefa" para aceitar uma tarefa e concluí-la por aqui.',
                                 style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                               ),
                             ],
@@ -417,7 +420,7 @@ class EmployeeProfileScreen extends StatelessWidget {
                                 style: ElevatedButton.styleFrom(backgroundColor: AppTheme.success),
                                 onPressed: () {
                                   Navigator.of(context).pushAndRemoveUntil(
-                                    MaterialPageRoute(builder: (context) => const RoleSelectionScreen()),
+                                    MaterialPageRoute(builder: (context) => const LoginScreen()),
                                     (Route<dynamic> route) => false,
                                   );
                                 },

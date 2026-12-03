@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/mock_db.dart';
+import '../core/out_of_bay.dart';
 
 class EmployeeMapScreen extends StatefulWidget {
   const EmployeeMapScreen({super.key});
@@ -17,244 +19,39 @@ class _EmployeeMapScreenState extends State<EmployeeMapScreen> {
       name: 'Estação 1 - Entrada',
       sectorSubtitle: 'Acesso ao Supermercado',
       imageAsset: 'lib/assets/icons/mapa_entrada.png',
-      outOfStationTitle: '3 Carrinhos fora das estações',
-      markers: [
-        _MarkerData(
-          xFactor: 0.48,
-          yFactor: 0.22,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #02',
-          code: 'CR002',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Entrada • Catracas',
-          time: 'Parado há 11 min',
-        ),
-        _MarkerData(
-          xFactor: 0.64,
-          yFactor: 0.38,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #05',
-          code: 'CR005',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Entrada • Atendimento',
-          time: 'Parado há 15 min',
-        ),
-        _MarkerData(
-          xFactor: 0.28,
-          yFactor: 0.82,
-          dotColor: AppTheme.warning,
-          title: 'Carrinho #09',
-          code: 'CR009',
-          status: 'Avaria Relatada',
-          statusColor: AppTheme.warning,
-          location: 'Entrada • Baia Principal',
-          time: 'Parado há 29 min',
-          defect: 'Grade lateral amassada',
-        ),
-        _MarkerData(
-          xFactor: 0.62,
-          yFactor: 0.74,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #14',
-          code: 'CR014',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Entrada • Cestos',
-          time: 'Parado há 7 min',
-        ),
-      ],
     ),
     'saida': _StationMapData(
       key: 'saida',
       name: 'Estação 2 - Saída',
       sectorSubtitle: 'Caixas e Pagamento',
       imageAsset: 'lib/assets/icons/mapa_saida.png',
-      outOfStationTitle: '4 Carrinhos fora das estações',
-      markers: [
-        _MarkerData(
-          xFactor: 0.36,
-          yFactor: 0.44,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #04',
-          code: 'CR004',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Saída • Caixa 01',
-          time: 'Parado há 14 min',
-        ),
-        _MarkerData(
-          xFactor: 0.60,
-          yFactor: 0.46,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #11',
-          code: 'CR011',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Saída • Caixa 02',
-          time: 'Parado há 8 min',
-        ),
-        _MarkerData(
-          xFactor: 0.78,
-          yFactor: 0.56,
-          dotColor: AppTheme.warning,
-          title: 'Carrinho #16',
-          code: 'CR016',
-          status: 'Avaria Relatada',
-          statusColor: AppTheme.warning,
-          location: 'Saída • Caixa 03',
-          time: 'Parado há 41 min',
-          defect: 'Alça de apoio solta',
-        ),
-        _MarkerData(
-          xFactor: 0.24,
-          yFactor: 0.75,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #22',
-          code: 'CR022',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Saída • Corredor Sul',
-          time: 'Parado há 19 min',
-        ),
-        _MarkerData(
-          xFactor: 0.50,
-          yFactor: 0.84,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #28',
-          code: 'CR028',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Saída • Portas',
-          time: 'Parado há 6 min',
-        ),
-      ],
     ),
     'hortifruti': _StationMapData(
       key: 'hortifruti',
       name: 'Estação 3 - Hortifrúti',
       sectorSubtitle: 'Frutas e Verduras',
       imageAsset: 'lib/assets/icons/mapa_planta.png',
-      outOfStationTitle: '6 Carrinhos fora das estações',
-      markers: [
-        _MarkerData(
-          xFactor: 0.12,
-          yFactor: 0.065,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #12',
-          code: 'CR012',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Hortifrúti • Maçãs',
-          time: 'Parado há 18 min',
-        ),
-        _MarkerData(
-          xFactor: 0.81,
-          yFactor: 0.145,
-          dotColor: AppTheme.warning,
-          title: 'Carrinho #07',
-          code: 'CR007',
-          status: 'Avaria Relatada',
-          statusColor: AppTheme.warning,
-          location: 'Hortifrúti • Temperos',
-          time: 'Parado há 34 min',
-          defect: 'Roda dianteira travada',
-        ),
-        _MarkerData(
-          xFactor: 0.745,
-          yFactor: 0.485,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #19',
-          code: 'CR019',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Hortifrúti • Balcão',
-          time: 'Parado há 9 min',
-        ),
-        _MarkerData(
-          xFactor: 0.26,
-          yFactor: 0.705,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #25',
-          code: 'CR025',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Hortifrúti • Verduras',
-          time: 'Parado há 27 min',
-        ),
-        _MarkerData(
-          xFactor: 0.835,
-          yFactor: 0.92,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #31',
-          code: 'CR031',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Hortifrúti • Saída',
-          time: 'Parado há 12 min',
-        ),
-      ],
     ),
     'padaria': _StationMapData(
       key: 'padaria',
       name: 'Estação 4 - Padaria',
       sectorSubtitle: 'Pães e Confeitaria',
       imageAsset: 'lib/assets/icons/mapa_padaria.png',
-      outOfStationTitle: '3 Carrinhos fora das estações',
-      markers: [
-        _MarkerData(
-          xFactor: 0.28,
-          yFactor: 0.18,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #03',
-          code: 'CR003',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Padaria • Baguetes',
-          time: 'Parado há 16 min',
-        ),
-        _MarkerData(
-          xFactor: 0.67,
-          yFactor: 0.32,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #08',
-          code: 'CR008',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Padaria • Confeitaria',
-          time: 'Parado há 22 min',
-        ),
-        _MarkerData(
-          xFactor: 0.28,
-          yFactor: 0.52,
-          dotColor: AppTheme.warning,
-          title: 'Carrinho #15',
-          code: 'CR015',
-          status: 'Avaria Relatada',
-          statusColor: AppTheme.warning,
-          location: 'Padaria • Pães Caseiros',
-          time: 'Parado há 38 min',
-          defect: 'Rodízio traseiro travando',
-        ),
-        _MarkerData(
-          xFactor: 0.66,
-          yFactor: 0.72,
-          dotColor: AppTheme.error,
-          title: 'Carrinho #21',
-          code: 'CR021',
-          status: 'Fora da Estação',
-          statusColor: AppTheme.error,
-          location: 'Padaria • Bolos',
-          time: 'Parado há 10 min',
-        ),
-      ],
     ),
   };
 
   @override
   Widget build(BuildContext context) {
+    // Redesenha a tela sempre que chegam dados novos (MQTT / Supabase)
+    return ValueListenableBuilder<int>(
+      valueListenable: MockDB.stateNotifier,
+      builder: (context, _, _) => _buildScreen(context),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
     final currentStation = _stations[_selectedStationKey] ?? _stations['hortifruti']!;
+    final markers = OutOfBay.markersFor(currentStation.key);
 
     return Scaffold(
       backgroundColor: const Color(0xFF090D1A),
@@ -446,16 +243,16 @@ class _EmployeeMapScreenState extends State<EmployeeMapScreen> {
                                   fit: BoxFit.cover,
                                 ),
                               ),
-                              for (final marker in currentStation.markers)
+                              for (final marker in markers)
                                 Positioned(
                                   left: w * marker.xFactor - 16,
                                   top: h * marker.yFactor - 16,
                                   child: _MapCartMarker(
-                                    dotColor: marker.dotColor,
+                                    dotColor: marker.isOut ? AppTheme.error : AppTheme.warning,
                                     title: marker.title,
                                     code: marker.code,
                                     status: marker.status,
-                                    statusColor: marker.statusColor,
+                                    statusColor: marker.isOut ? AppTheme.error : AppTheme.warning,
                                     location: marker.location,
                                     time: marker.time,
                                     defect: marker.defect,
@@ -499,7 +296,7 @@ class _EmployeeMapScreenState extends State<EmployeeMapScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              currentStation.outOfStationTitle,
+                              '${OutOfBay.outTitle(markers)} das estações',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
@@ -588,42 +385,12 @@ class _StationMapData {
   final String name;
   final String sectorSubtitle;
   final String imageAsset;
-  final String outOfStationTitle;
-  final List<_MarkerData> markers;
 
   const _StationMapData({
     required this.key,
     required this.name,
     required this.sectorSubtitle,
     required this.imageAsset,
-    required this.outOfStationTitle,
-    required this.markers,
-  });
-}
-
-class _MarkerData {
-  final double xFactor;
-  final double yFactor;
-  final Color dotColor;
-  final String title;
-  final String code;
-  final String status;
-  final Color statusColor;
-  final String location;
-  final String time;
-  final String? defect;
-
-  const _MarkerData({
-    required this.xFactor,
-    required this.yFactor,
-    required this.dotColor,
-    required this.title,
-    required this.code,
-    required this.status,
-    required this.statusColor,
-    required this.location,
-    required this.time,
-    this.defect,
   });
 }
 

@@ -111,12 +111,14 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
                     ),
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      onTap: () {
+                      onTap: () async {
+                        await MockDB.loadAllFromSupabase();
                         if (WokwiMqttService.isConnected) {
                           WokwiMqttService.sendCommand({'acao': 'consultar'});
                         } else {
                           WokwiMqttService.connect();
                         }
+                        if (!context.mounted) return;
                         showDialog(
                           context: context,
                           builder: (context) => AlertDialog(

@@ -48,17 +48,21 @@ class _EquipmentListScreenState extends State<EquipmentListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final station = _stationData;
-    final hasCestos = (station?['hasCestos'] as bool?) ?? true;
-    final hasCarrinhos = (station?['hasCarrinhos'] as bool?) ?? widget.hasCarrinhos;
-    final cestosTotal = (station?['cestosTotal'] as int?) ?? 20;
-    final carrinhosTotal = (station?['carrinhosTotal'] as int?) ?? 28;
+    return ValueListenableBuilder<int>(
+      valueListenable: MockDB.stateNotifier,
+      builder: (context, _, _) {
+        final station = _stationData;
+        final hasCestos = (station?['hasCestos'] as bool?) ?? true;
+        final hasCarrinhos =
+            (station?['hasCarrinhos'] as bool?) ?? widget.hasCarrinhos;
+        final cestosTotal = (station?['cestosTotal'] as int?) ?? 20;
+        final carrinhosTotal = (station?['carrinhosTotal'] as int?) ?? 28;
 
-    final isCestos = _selectedType == 'Cestos';
-    final itemCount = isCestos ? cestosTotal : carrinhosTotal;
-    final singularLabel = isCestos ? 'Cesto' : 'Carrinho';
+        final isCestos = _selectedType == 'Cestos';
+        final itemCount = isCestos ? cestosTotal : carrinhosTotal;
+        final singularLabel = isCestos ? 'Cesto' : 'Carrinho';
 
-    return Scaffold(
+        return Scaffold(
       appBar: AppBar(
         title: Text(
           'Equipamentos • $_selectedType',
@@ -134,6 +138,15 @@ class _EquipmentListScreenState extends State<EquipmentListScreen> {
               itemCount: itemCount,
               itemBuilder: (context, index) {
                 final itemNumber = index + 1;
+                final eqCode = MockDB.resolveEquipmentCodeForStation(
+                  stationName: widget.stationName,
+                  equipmentType: singularLabel,
+                  cartNumber: itemNumber,
+                );
+                final rec = MockDB.equipmentRecords[eqCode];
+                final isDefective = rec != null &&
+                    (rec['status']?.toString() ?? 'Ativo') != 'Ativo';
+
                 return GestureDetector(
                   onTap: () {
                     Navigator.push(
@@ -153,6 +166,11 @@ class _EquipmentListScreenState extends State<EquipmentListScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
                       borderRadius: BorderRadius.circular(8),
+                      border: isDefective
+                          ? Border.all(
+                              color: AppTheme.warning.withValues(alpha: 0.45),
+                            )
+                          : null,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -162,13 +180,23 @@ class _EquipmentListScreenState extends State<EquipmentListScreen> {
                             Icon(
                               isCestos ? Icons.shopping_basket_outlined : Icons.shopping_cart_outlined,
                               size: 14,
-                              color: AppTheme.primary,
+                              color: isDefective ? AppTheme.warning : AppTheme.primary,
                             ),
                             const SizedBox(width: 8),
                             Text('$singularLabel $itemNumber', style: const TextStyle(fontSize: 12)),
                           ],
                         ),
-                        const Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 16),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.circle,
+                              size: 7,
+                              color: isDefective ? AppTheme.warning : AppTheme.success,
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 16),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -192,6 +220,8 @@ class _EquipmentListScreenState extends State<EquipmentListScreen> {
           ],
         ),
       ),
+    );
+      },
     );
   }
 

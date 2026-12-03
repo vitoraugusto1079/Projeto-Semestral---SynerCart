@@ -61,8 +61,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  void _saveProfile() {
-    MockDB.updateUserProfile(
+  Future<void> _saveProfile() async {
+    await MockDB.updateUserProfile(
       role: widget.role,
       name: _nameController.text,
       email: _emailController.text,
@@ -71,6 +71,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       password: _profileData['password'] as String? ?? '',
       avatarBytes: _customAvatarBytes,
     );
+
+    if (!mounted) return;
 
     showDialog(
       context: context,
@@ -116,9 +118,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final avatarAsset = _isManager
         ? 'lib/assets/icons/avatar_manager.svg'
         : 'lib/assets/icons/avatar_employee.svg';
+    final userCode = _profileData['id']?.toString() ?? '8849';
     final roleBadgeText = _isManager
-        ? 'GERENTE DE OPERAÇÕES • ID: 8849'
-        : 'REPOSITOR / RECOLHEDOR • ID: 8849';
+        ? 'GERENTE • ID: $userCode'
+        : 'FUNCIONÁRIO • ID: $userCode';
 
     return Scaffold(
       backgroundColor: AppTheme.background,

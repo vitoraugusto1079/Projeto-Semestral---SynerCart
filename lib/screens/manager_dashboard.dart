@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/mock_db.dart';
+import '../core/out_of_bay.dart';
+import '../core/wokwi_mqtt_service.dart';
 
 class ManagerDashboard extends StatefulWidget {
   const ManagerDashboard({super.key});
@@ -10,7 +12,13 @@ class ManagerDashboard extends StatefulWidget {
 }
 
 class _ManagerDashboardState extends State<ManagerDashboard> {
-  String _selectedDayKey = 'qua';
+  String _selectedDayKey = 'dom';
+
+  @override
+  void initState() {
+    super.initState();
+    WokwiMqttService.ensureConnected();
+  }
 
   final Map<String, _DayDashboardData> _daysData = const {
     'seg': _DayDashboardData(
@@ -57,15 +65,15 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
     ),
     'qua': _DayDashboardData(
       key: 'qua',
-      menuLabel: 'Quarta-feira (Hoje)',
-      buttonLabel: 'Hoje',
+      menuLabel: 'Quarta-feira',
+      buttonLabel: 'Quarta',
       dateDescription: 'Quarta, 23 de agosto de 2026',
       peakLabel: 'Pico às 18h',
       peakIndex: 3,
       chartPoints: [0.22, 0.49, 0.62, 0.93, 0.31],
       hourlyCarts: [12, 27, 34, 51, 17],
       totalMovimentado: '194',
-      totalSubtitle: 'Ciclos completos de equipamentos hoje',
+      totalSubtitle: 'Ciclos completos de equipamentos na quarta',
       totalPillText: '+12%',
       totalPillColor: AppTheme.success,
       tempoMedio: '4m 30s',
@@ -74,7 +82,7 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
       tarefasCriticas: '6',
       tarefasPillText: 'Crítico',
       tarefasPillColor: AppTheme.error,
-      isToday: true,
+      isToday: false,
     ),
     'qui': _DayDashboardData(
       key: 'qui',
@@ -141,15 +149,15 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
     ),
     'dom': _DayDashboardData(
       key: 'dom',
-      menuLabel: 'Domingo',
-      buttonLabel: 'Domingo',
+      menuLabel: 'Domingo (Hoje)',
+      buttonLabel: 'Hoje',
       dateDescription: 'Domingo, 27 de agosto de 2026',
       peakLabel: 'Pico às 10h',
       peakIndex: 1,
       chartPoints: [0.22, 0.84, 0.67, 0.38, 0.16],
       hourlyCarts: [12, 46, 37, 21, 9],
       totalMovimentado: '152',
-      totalSubtitle: 'Ciclos completos de equipamentos no domingo',
+      totalSubtitle: 'Ciclos completos de equipamentos hoje',
       totalPillText: '-6%',
       totalPillColor: AppTheme.textSecondary,
       tempoMedio: '3m 50s',
@@ -158,15 +166,57 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
       tarefasCriticas: '3',
       tarefasPillText: 'Baixo',
       tarefasPillColor: AppTheme.success,
-      isToday: false,
+      isToday: true,
     ),
   };
 
+  _DayDashboardData _resolveDayData(String dayKey) {
+    final fallback = _daysData[dayKey] ?? _daysData['dom']!;
+    final dbRow = MockDB.dailyMetrics[dayKey];
+    if (dbRow == null) return fallback;
+
+    final rawHourly = dbRow['hourly_equipment'];
+    final hourlyCarts = rawHourly is List
+        ? rawHourly.map((e) => (e as num).toInt()).toList()
+        : fallback.hourlyCarts;
+    final chartPoints = hourlyCarts.isNotEmpty
+        ? hourlyCarts.map((c) => (c / 56.0).clamp(0.05, 1.0)).toList()
+        : fallback.chartPoints;
+
+    return _DayDashboardData(
+      key: dayKey,
+      menuLabel: dbRow['menu_label']?.toString() ?? fallback.menuLabel,
+      buttonLabel: dbRow['button_label']?.toString() ?? fallback.buttonLabel,
+      dateDescription:
+          dbRow['date_description']?.toString() ?? fallback.dateDescription,
+      peakLabel: dbRow['peak_label']?.toString() ?? fallback.peakLabel,
+      peakIndex: (dbRow['peak_index'] as num?)?.toInt() ?? fallback.peakIndex,
+      chartPoints: chartPoints,
+      hourlyCarts: hourlyCarts,
+      totalMovimentado:
+          dbRow['total_movimentado']?.toString() ?? fallback.totalMovimentado,
+      totalSubtitle: fallback.totalSubtitle,
+      totalPillText: fallback.totalPillText,
+      totalPillColor: fallback.totalPillColor,
+      tempoMedio: dbRow['tempo_medio']?.toString() ?? fallback.tempoMedio,
+      tempoPillText: fallback.tempoPillText,
+      tempoPillColor: fallback.tempoPillColor,
+      tarefasCriticas:
+          dbRow['tarefas_criticas']?.toString() ?? fallback.tarefasCriticas,
+      tarefasPillText: fallback.tarefasPillText,
+      tarefasPillColor: fallback.tarefasPillColor,
+      isToday: fallback.isToday,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final currentDay = _daysData[_selectedDayKey] ?? _daysData['qua']!;
+    return ValueListenableBuilder<int>(
+      valueListenable: MockDB.stateNotifier,
+      builder: (context, _, _) {
+        final currentDay = _resolveDayData(_selectedDayKey);
 
-    return Scaffold(
+        return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Row(
@@ -212,6 +262,7 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
               itemBuilder: (context) {
                 return _daysData.entries.map((entry) {
                   final isSelected = entry.key == _selectedDayKey;
+                  final resolvedEntry = _resolveDayData(entry.key);
                   return PopupMenuItem<String>(
                     value: entry.key,
                     child: Row(
@@ -224,7 +275,7 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            entry.value.menuLabel,
+                            resolvedEntry.menuLabel,
                             style: TextStyle(
                               color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -326,6 +377,18 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
               pillColor: currentDay.tarefasPillColor,
             ),
             const SizedBox(height: 16),
+
+            // Card em tempo real (MQTT), exibido apenas no dia de hoje
+            if (currentDay.isToday) ...[
+              _MetricCard(
+                title: 'Equipamentos Fora da Baia',
+                subtitle: 'Atualizado em tempo real pelos sensores das estações',
+                value: '${OutOfBay.totalOut}',
+                pillText: OutOfBay.totalOut == 0 ? 'Normal' : 'Atenção',
+                pillColor: OutOfBay.totalOut == 0 ? AppTheme.success : AppTheme.warning,
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Card Tipologia das Avarias & Custo de Manutenção (Dinâmico com MockDB)
             ValueListenableBuilder<int>(
@@ -436,6 +499,8 @@ class _ManagerDashboardState extends State<ManagerDashboard> {
           ],
         ),
       ),
+    );
+      },
     );
   }
 }
@@ -774,7 +839,7 @@ class _ChartPainter extends CustomPainter {
       // 7. Rótulo com a quantidade de carrinhos usados acima de cada ponto
       final isPeak = i == safePeakIndex;
       final labelSpan = TextSpan(
-        text: '${hourlyCarts[i]} un.',
+        text: '${hourlyCarts[i]}',
         style: TextStyle(
           color: isPeak ? const Color(0xFF60A5FA) : const Color(0xFF94A3B8),
           fontSize: isPeak ? 10.5 : 9.5,

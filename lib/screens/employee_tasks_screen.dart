@@ -1,10 +1,47 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/mock_db.dart';
-import 'task_detail_screen.dart';
 
 class EmployeeTasksScreen extends StatelessWidget {
   const EmployeeTasksScreen({super.key});
+
+  void _acceptTask(BuildContext context, TaskItemModel task) {
+    MockDB.acceptTask(task.id);
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentPadding: const EdgeInsets.all(24),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle, color: AppTheme.primary, size: 60),
+            const SizedBox(height: 16),
+            const Text(
+              'Tarefa Aceita!',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'A tarefa em "${task.title}" foi adicionada ao seu Perfil (Meu Turno). Acesse seu perfil para concluí-la após realizar a reposição.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Continuar'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,12 +179,7 @@ class EmployeeTasksScreen extends StatelessWidget {
                         tagText: isCritical ? 'CRÍTICO' : 'ATENÇÃO',
                         tagColor: isCritical ? const Color(0xFFEF4444) : const Color(0xFFF59E0B),
                         tagBgColor: isCritical ? const Color(0xFF3F1D24) : const Color(0xFF382A12),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => TaskDetailScreen(task: task)),
-                          );
-                        },
+                        onTap: () => _acceptTask(context, task),
                       ),
                     );
                   }),
@@ -310,7 +342,7 @@ class _TaskCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      child: const Text('Saiba mais'),
+                      child: const Text('Aceitar Tarefa'),
                     ),
                   ),
                 ]
