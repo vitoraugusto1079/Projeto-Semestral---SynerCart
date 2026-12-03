@@ -248,11 +248,11 @@ class _EmployeeMapScreenState extends State<EmployeeMapScreen> {
                                   left: w * marker.xFactor - 16,
                                   top: h * marker.yFactor - 16,
                                   child: _MapCartMarker(
-                                    dotColor: marker.isOut ? AppTheme.error : AppTheme.warning,
+                                    dotColor: marker.hasDefect ? AppTheme.warning : AppTheme.error,
                                     title: marker.title,
                                     code: marker.code,
                                     status: marker.status,
-                                    statusColor: marker.isOut ? AppTheme.error : AppTheme.warning,
+                                    statusColor: marker.hasDefect ? AppTheme.warning : AppTheme.error,
                                     location: marker.location,
                                     time: marker.time,
                                     defect: marker.defect,
@@ -267,111 +267,114 @@ class _EmployeeMapScreenState extends State<EmployeeMapScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            if (markers.isNotEmpty) ...[
+              const SizedBox(height: 20),
 
-            // Card "Atribuir Recolhimento" (Exclusivo do funcionário)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppTheme.error.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.warning_amber_rounded, color: AppTheme.error, size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${OutOfBay.outTitle(markers)} das estações',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Espalhados nos corredores de venda',
-                              style: TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            backgroundColor: const Color(0xFF1E293B),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            contentPadding: const EdgeInsets.all(24),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.check_circle, color: AppTheme.success, size: 60),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  'Tudo Certo!',
-                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'O recolhimento foi atribuído à sua rota com sucesso.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                                ),
-                                const SizedBox(height: 24),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.success),
-                                    onPressed: () => Navigator.pop(context),
-                                    child: const Text('Continuar'),
-                                  ),
-                                ),
-                              ],
-                            ),
+              // Card "Atribuir Recolhimento" (Exclusivo do funcionário)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppTheme.error.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                        );
-                      },
-                      child: const Text(
-                        'Atribuir Recolhimento',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          child: const Icon(Icons.warning_amber_rounded, color: AppTheme.error, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${OutOfBay.outTitle(markers)} das estações',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Espalhados nos corredores de venda',
+                                style: TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () {
+                          OutOfBay.collectStation(currentStation.key);
+                          showDialog(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              backgroundColor: const Color(0xFF1E293B),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              contentPadding: const EdgeInsets.all(24),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.check_circle, color: AppTheme.success, size: 60),
+                                  const SizedBox(height: 16),
+                                  const Text(
+                                    'Tudo Certo!',
+                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'O recolhimento foi atribuído à sua rota com sucesso.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: AppTheme.success),
+                                      onPressed: () => Navigator.pop(dialogContext),
+                                      child: const Text('Continuar'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Atribuir Recolhimento',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 24),
           ],
         ),

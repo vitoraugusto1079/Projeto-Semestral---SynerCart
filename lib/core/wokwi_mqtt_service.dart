@@ -313,11 +313,23 @@ class WokwiMqttService {
   static void _processEquipmentPayload(Map<String, dynamic> data) {
     final itens = data['itens'];
     if (itens is List) {
+      final incomingIds = <String>{
+        for (final raw in itens)
+          if (raw is Map<String, dynamic> &&
+              (raw['id']?.toString().isNotEmpty ?? false))
+            raw['id']!.toString(),
+      };
+      OutOfBay.confirmTagRemovedFromBroker(incomingIds);
+
       final parsed = <WokwiEquipmentTag>[];
       for (final raw in itens) {
         if (raw is Map<String, dynamic>) {
+          final id = raw['id']?.toString() ?? '';
+          if (id.isNotEmpty && OutOfBay.isTagRecentlyCollected(id)) {
+            continue;
+          }
           final tag = WokwiEquipmentTag(
-            id: raw['id']?.toString() ?? '',
+            id: id,
             tipo: raw['tipo']?.toString() ?? 'CR',
             zona: raw['zona']?.toString() ?? 'Loja',
             rssi: (raw['rssi'] as num?)?.toInt() ?? -100,

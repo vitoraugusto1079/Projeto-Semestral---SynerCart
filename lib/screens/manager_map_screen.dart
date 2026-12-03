@@ -256,11 +256,11 @@ class _ManagerMapScreenState extends State<ManagerMapScreen> {
                                   left: w * marker.xFactor - 16,
                                   top: h * marker.yFactor - 16,
                                   child: _MapCartMarker(
-                                    dotColor: marker.isOut ? AppTheme.error : AppTheme.warning,
+                                    dotColor: marker.hasDefect ? AppTheme.warning : AppTheme.error,
                                     title: marker.title,
                                     code: marker.code,
                                     status: marker.status,
-                                    statusColor: marker.isOut ? AppTheme.error : AppTheme.warning,
+                                    statusColor: marker.hasDefect ? AppTheme.warning : AppTheme.error,
                                     location: marker.location,
                                     time: marker.time,
                                     defect: marker.defect,

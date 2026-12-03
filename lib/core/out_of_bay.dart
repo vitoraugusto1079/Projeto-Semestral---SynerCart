@@ -25,6 +25,8 @@ class MapMarkerData {
 
   bool get isCesto => code.startsWith('CS');
 
+  bool get hasDefect => defect != null && defect!.isNotEmpty;
+
   String get title {
     final number = int.tryParse(code.replaceAll(RegExp(r'\D'), ''));
     final type = isCesto ? 'Cesto' : 'Carrinho';
@@ -33,7 +35,7 @@ class MapMarkerData {
         : '$type #${number.toString().padLeft(2, '0')}';
   }
 
-  String get status => isOut ? 'Fora da Estação' : 'Avaria Relatada';
+  String get status => hasDefect ? 'Avaria Relatada' : 'Fora da Estação';
 }
 
 /// Fonte única dos equipamentos fora da baia, usada pelo gerente e pelo
@@ -152,6 +154,26 @@ class OutOfBay {
     return null;
   }
 
+  // Equipamentos fixos (baseline) já recolhidos pelo funcionário no mapa.
+  static final Set<String> _collectedBaselineCodes = {};
+
+  // Suprime eco temporário do MQTT logo após enviar `remover_tag` ao Wokwi.
+  static final Map<String, DateTime> _recentlyCollectedTagIds = {};
+
+  static bool isTagRecentlyCollected(String id) {
+    final ts = _recentlyCollectedTagIds[id];
+    if (ts == null) return false;
+    if (DateTime.now().difference(ts).inSeconds < 5) {
+      return true;
+    }
+    _recentlyCollectedTagIds.remove(id);
+    return false;
+  }
+
+  static void confirmTagRemovedFromBroker(Set<String> incomingIds) {
+    _recentlyCollectedTagIds.removeWhere((id, _) => !incomingIds.contains(id));
+  }
+
   /// Estação da tag: primeiro pela zona informada, depois pelo cadastro do
   /// equipamento e, por último, a Estação 1 (onde fica o gateway).
   static String stationKeyFor(WokwiEquipmentTag tag) {
@@ -165,7 +187,7 @@ class OutOfBay {
   static List<MapMarkerData> markersFor(String stationKey) {
     final liveTags = {
       for (final tag in WokwiMqttService.equipmentTags)
-        if (tag.id.isNotEmpty) tag.id: tag,
+        if (tag.id.isNotEmpty && !isTagRecentlyCollected(tag.id)) tag.id: tag,
     };
     final markers = <MapMarkerData>[];
     final placed = <String>{};
@@ -173,12 +195,15 @@ class OutOfBay {
     for (final base in _baseline[stationKey] ?? const <MapMarkerData>[]) {
       final tag = liveTags[base.code];
       if (tag == null) {
+        if (_collectedBaselineCodes.contains(base.code)) continue;
         markers.add(base);
         placed.add(base.code);
       } else if (tag.isForaDaBaia && stationKeyFor(tag) == stationKey) {
         markers.add(_fromTag(tag, base.xFactor, base.yFactor, base.defect));
         placed.add(base.code);
-      } else if (!tag.isForaDaBaia && base.defect != null) {
+      } else if (!tag.isForaDaBaia &&
+          base.hasDefect &&
+          !_collectedBaselineCodes.contains(base.code)) {
         markers.add(
           MapMarkerData(
             code: base.code,
@@ -228,19 +253,19 @@ class OutOfBay {
 
   static int get totalOut => stationNames.keys.fold(
         0,
-        (sum, key) => sum + markersFor(key).where((m) => m.isOut).length,
+        (sum, key) => sum + markersFor(key).length,
       );
 
-  /// Ex.: "1 Cesto fora", "2 Carrinhos fora", "3 Equipamentos fora".
+  /// Ex.: "1 Cesto fora", "2 Carrinhos fora", "3 Equipamentos fora"
+  /// (contabiliza todos os equipamentos na planta, com ou sem avaria).
   static String outTitle(List<MapMarkerData> markers) {
-    final out = markers.where((m) => m.isOut).toList();
-    if (out.isEmpty) return 'Nenhum equipamento fora';
-    return '${_countLabel(out)} fora';
+    if (markers.isEmpty) return 'Nenhum equipamento fora';
+    return '${_countLabel(markers)} fora';
   }
 
   static String damagedTitle(List<MapMarkerData> markers) {
-    final damaged = markers.where((m) => m.defect != null).toList();
-    if (damaged.isEmpty) return 'Nenhuma';
+    final damaged = markers.where((m) => m.hasDefect).toList();
+    if (damaged.isEmpty) return 'Nenhum';
     return _countLabel(damaged);
   }
 
@@ -250,6 +275,56 @@ class OutOfBay {
         ? 'Cesto'
         : (cestos == 0 ? 'Carrinho' : 'Equipamento');
     return '${items.length} $type${items.length == 1 ? '' : 's'}';
+  }
+
+  /// Recolhe todos os equipamentos fora da baia na estação informada,
+  /// removendo seus pinos do mapa e encerrando alertas MQTT correspondentes.
+  static void collectStation(String stationKey) {
+    for (final base in _baseline[stationKey] ?? const <MapMarkerData>[]) {
+      _collectedBaselineCodes.add(base.code);
+    }
+
+    final now = DateTime.now();
+    final tagsToRemove = WokwiMqttService.equipmentTags
+        .where((t) => t.id.isNotEmpty && stationKeyFor(t) == stationKey)
+        .map((t) => t.id)
+        .toList();
+
+    if (tagsToRemove.isNotEmpty) {
+      for (final id in tagsToRemove) {
+        _recentlyCollectedTagIds[id] = now;
+        if (WokwiMqttService.isConnected) {
+          WokwiMqttService.sendCommand({'acao': 'remover_tag', 'id': id});
+        }
+      }
+      WokwiMqttService.equipmentTags.removeWhere(
+        (t) => tagsToRemove.contains(t.id),
+      );
+    }
+
+    final mqttTaskId = taskIdFor(stationKey);
+    final idx = MockDB.tasks.indexWhere((t) => t.id == mqttTaskId);
+    if (idx != -1 && !MockDB.tasks[idx].isResolved) {
+      final task = MockDB.tasks[idx];
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      task.status = 'resolved';
+      task.isAccepted = false;
+      task.timeText = 'Resolvido agora';
+      task.resolvedSubtitle = 'Equipamentos recolhidos pelo mapa';
+      task.resolvedAt = nowIso;
+      _alertedTags.remove(stationKey);
+      _enqueue(() async {
+        await SupabaseService.updateTask(task.id, {
+          'status': 'resolved',
+          'is_accepted': false,
+          'time_text': 'Resolvido agora',
+          'resolved_subtitle': 'Equipamentos recolhidos pelo mapa',
+          'resolved_at': nowIso,
+        });
+      });
+    }
+
+    MockDB.stateNotifier.value++;
   }
 
   // =========================================================
