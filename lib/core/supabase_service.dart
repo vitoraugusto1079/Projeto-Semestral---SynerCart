@@ -3,9 +3,12 @@ import 'package:supabase/supabase.dart';
 
 class SupabaseService {
   static const String supabaseUrl = 'https://kqcbzyhsyqczvzdndcuv.supabase.co';
-  // Informada na execução: --dart-define-from-file=env.json
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY');
+  // Usa env.json se informado, ou a chave anon pública do projeto por padrão
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtxY2J6eWhzeXFjenZ6ZG5kY3V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MDUyNzksImV4cCI6MjExMTQ4MTI3OX0.M6wUPsNLgNNxeKkw95Qo1xGM7PvnMug-X2yIzQ8ls5E',
+  );
 
   static SupabaseClient? _client;
 

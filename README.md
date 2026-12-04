@@ -18,9 +18,8 @@ samples, guidance on mobile development, and a full API reference.
 
 ## Como rodar o SynerCart
 
-1. Copie `env.example.json` para `env.json` e preencha a chave `anon` do Supabase.
-2. Execute:
+Execute diretamente no terminal:
 
 ```
-flutter run -d chrome --dart-define-from-file=env.json
+flutter run -d chrome
 ```
